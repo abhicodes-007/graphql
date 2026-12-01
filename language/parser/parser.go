@@ -1207,13 +1207,14 @@ func parseUnionTypeDefinition(parser *Parser) (ast.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = expect(parser, lexer.EQUALS)
-	if err != nil {
+	types := []*ast.Named{}
+	if hasEquals, err := skip(parser, lexer.EQUALS); err != nil {
 		return nil, err
-	}
-	types, err := parseUnionMembers(parser)
-	if err != nil {
-		return nil, err
+	} else if hasEquals {
+		types, err = parseUnionMembers(parser)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return ast.NewUnionDefinition(&ast.UnionDefinition{
 		Name:        name,
