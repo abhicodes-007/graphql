@@ -1187,7 +1187,7 @@ func parseInterfaceTypeDefinition(parser *Parser) (ast.Node, error) {
 }
 
 /**
- * UnionTypeDefinition : Description? union Name Directives? = UnionMembers
+ * UnionTypeDefinition : Description? union Name Directives? UnionMembers?
  */
 func parseUnionTypeDefinition(parser *Parser) (ast.Node, error) {
 	start := parser.Token.Start
