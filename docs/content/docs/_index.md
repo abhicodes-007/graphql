@@ -1,0 +1,61 @@
+---
+title: Documentation
+weight: 1
+---
+
+`github.com/gql-go/graphql` is a code-first implementation of GraphQL in Go: the
+schema is defined in Go code, and queries, mutations and subscriptions run
+against it. It follows the [GraphQL specification](https://spec.graphql.org/)
+and uses [`graphql-js`](https://github.com/graphql/graphql-js) as the reference
+for behaviour.
+
+It is the community-maintained continuation of
+[`graphql-go/graphql`](https://github.com/graphql-go/graphql). Code written
+against `graphql-go/graphql` `v0.8.1` keeps compiling and behaving the same way;
+new behaviour is enabled through configuration.
+
+## Start here
+
+{{< cards >}}
+  {{< card link="getting-started" title="Getting started" icon="play" subtitle="Install the library, define a first schema and run a query against it." >}}
+  {{< card link="migrating" title="Migrating from graphql-go" icon="switch-horizontal" subtitle="Move from graphql-go/graphql: what changes, what stays the same and what is new." >}}
+{{< /cards >}}
+
+## Schema
+
+{{< cards >}}
+  {{< card link="schema/objects-and-fields" title="Objects and fields" icon="cube" subtitle="Object types, fields, arguments, lists and non-null, and types that refer to each other." >}}
+  {{< card link="schema/interfaces-and-unions" title="Interfaces and unions" icon="collection" subtitle="Abstract types, ResolveType and IsTypeOf, and querying them with fragments." >}}
+  {{< card link="schema/enums" title="Enums" icon="view-list" subtitle="Named values mapped to Go values, in fields and arguments." >}}
+  {{< card link="schema/input-objects" title="Input objects" icon="pencil-alt" subtitle="Structured arguments for mutations, from literals and variables." >}}
+  {{< card link="schema/custom-scalars" title="Custom scalars" icon="hashtag" subtitle="Leaf types with your own conversion to and from Go." >}}
+  {{< card link="schema/directives" title="Directives" icon="at-symbol" subtitle="Built-in and custom directives in queries." >}}
+{{< /cards >}}
+
+## Where to find what
+
+These guides explain how to use the library. The details of each type and
+function are in the API reference.
+
+{{< cards >}}
+  {{< card link="https://pkg.go.dev/github.com/gql-go/graphql" title="API reference" icon="book-open" subtitle="Every type and function, with runnable examples, on pkg.go.dev." >}}
+  {{< card link="https://github.com/gql-go/graphql/tree/master/examples" title="Examples" icon="code" subtitle="Complete programs: CRUD, context, concurrent resolvers, custom scalars, HTTP servers." >}}
+  {{< card link="https://github.com/gql-go/graphql#roadmap" title="Roadmap" icon="map" subtitle="What is planned next, with an issue for each item." >}}
+  {{< card link="https://github.com/gql-go/graphql/releases" title="Release notes" icon="tag" subtitle="The changes in each version and who made them." >}}
+{{< /cards >}}
+
+## Versions
+
+The guides describe the latest release. A feature added after `v0.9.0` is
+marked with the version that introduced it.
+
+## Getting help
+
+- Questions and ideas: [GitHub Discussions](https://github.com/orgs/gql-go/discussions).
+- Bugs and differences from the specification:
+  [open an issue](https://github.com/gql-go/graphql/issues/new/choose).
+- Security problems: follow the
+  [security policy](https://github.com/gql-go/.github/blob/master/SECURITY.md)
+  instead of opening a public issue.
+- Something wrong or missing in these pages: use "Edit this page on GitHub" on
+  any page, or open an issue.

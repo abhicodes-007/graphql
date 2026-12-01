@@ -7,6 +7,15 @@ type SchemaConfig struct {
 	Types        []Type
 	Directives   []*Directive
 	Extensions   []Extension
+
+	// Serialization configures how values that cannot be serialized to the
+	// built-in scalars or to enums are handled. The default is lenient.
+	Serialization SerializationConfig
+
+	// Coercion configures whether input values reach ResolveParams.Args
+	// coerced with the legacy rules or with the rules of the specification.
+	// The default is the legacy rules.
+	Coercion CoercionConfig
 }
 
 type TypeMap map[string]Type
@@ -41,6 +50,8 @@ type Schema struct {
 	implementations  map[string][]*Object
 	possibleTypeMap  map[string]map[string]bool
 	extensions       []Extension
+	serialization    *SerializationConfig
+	coercion         *CoercionConfig
 }
 
 func NewSchema(config SchemaConfig) (Schema, error) {
@@ -138,6 +149,14 @@ func NewSchema(config SchemaConfig) (Schema, error) {
 	// Add extensions from config
 	if len(config.Extensions) != 0 {
 		schema.extensions = config.Extensions
+	}
+	if config.Coercion.Mode != CoercionLegacy {
+		coercion := config.Coercion
+		schema.coercion = &coercion
+	}
+	if config.Serialization.Mode != SerializationLenient {
+		serialization := config.Serialization
+		schema.serialization = &serialization
 	}
 
 	return schema, nil

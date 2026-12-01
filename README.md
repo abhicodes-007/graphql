@@ -1,3 +1,5 @@
+![gql-go/graphql: code-first GraphQL for Go](.github/banner.webp)
+
 # graphql
 
 [![CI](https://github.com/gql-go/graphql/actions/workflows/ci.yml/badge.svg)](https://github.com/gql-go/graphql/actions/workflows/ci.yml)
@@ -9,6 +11,9 @@ implementation [`graphql-js`](https://github.com/graphql/graphql-js).
 
 This is a community-maintained continuation of
 [`graphql-go/graphql`](https://github.com/graphql-go/graphql).
+
+Guides: [gql-go.github.io/graphql](https://gql-go.github.io/graphql/). API
+reference: [pkg.go.dev](https://pkg.go.dev/github.com/gql-go/graphql).
 
 ## Why this repository exists
 
@@ -116,6 +121,43 @@ If you cannot upgrade Go yet, stay on `v0.9.x`: it builds with Go 1.21 and
 receives security fixes until Go 1.27 reaches end of support, expected in August
 2027.
 
+### Serialization: report, then strict
+
+By default, values are serialized as in the original library, which hides
+mistakes: `"12.50"` returned for an `Int` field becomes `12`, an unknown enum
+value or an `Int` outside 32 bits becomes `null`, a valid `sql.NullInt64`
+becomes `null`, and a `time.Time` in a `String` field uses the `fmt` format. The
+`Serialization` option of the schema changes that for the built-in scalars and
+enums:
+
+```go
+schema, err := graphql.NewSchema(graphql.SchemaConfig{
+	Query: queryType,
+	Serialization: graphql.SerializationConfig{
+		Mode: graphql.SerializationReport,
+		OnInvalidValue: func(ctx context.Context, e graphql.SerializationError) {
+			log.Printf("%s %s.%s at %v: %s", e.Kind, e.ParentType, e.FieldName, e.Path, e.Message)
+		},
+	},
+})
+```
+
+- `SerializationStrict` serializes as the GraphQL specification and `graphql-js`
+  do. Values are unwrapped first (a `driver.Valuer` becomes its value; for
+  `String` and `ID`, an `encoding.TextMarshaler` or `fmt.Stringer` becomes its
+  text). A value with a valid serialization returns it; a value without one
+  becomes a field error, such as `Int cannot represent non-integer value:
+  "12.50"`.
+- `SerializationReport` returns exactly the default result and calls
+  `OnInvalidValue` wherever strict mode would respond differently, with a
+  `Kind`: `invalid` (strict returns a field error) or `corrected` (strict returns
+  another value, in `StrictResult`).
+
+Enabling strict mode can change responses that are accepted today: dates
+become RFC 3339, and values that come out as `null` or wrong today return their
+value. Run report mode first, review the `corrected` and `invalid` events, and
+only then switch to strict. Custom scalars are not checked.
+
 ## What is supported today
 
 - **Operations:** queries, mutations and subscriptions (`Do`, `Execute`,
@@ -134,6 +176,10 @@ receives security fixes until Go 1.27 reaches end of support, expected in August
 - **Resolvers:** `context.Context` propagation, a default resolver for structs
   and maps, lazily defined fields for circular types, and resolvers that return
   a function to run concurrently.
+- **Null arguments:** the `null` literal, `ResolveParams.ArgumentState` to tell
+  an explicit `null` from an omitted argument, and the opt-in `Coercion` option
+  to receive explicit `null` values in `Args` as the specification does (see
+  [Null and omitted arguments](https://gql-go.github.io/graphql/docs/schema/objects-and-fields/#null-and-omitted-arguments)).
 - **Extensions:** hooks around parsing, validation, execution and field
   resolution.
 - **Query plans:** `PlanQuery`, `ExecutePlan` and `PlanCache`, to reuse the
@@ -145,12 +191,15 @@ Everything below is planned as an additive, backward-compatible change. The orde
 inside each group is the intended priority; it will change with feedback. Each
 item links to its issue: comment there if it matters to you or before starting
 work on it. The [Roadmap project](https://github.com/orgs/gql-go/projects/1)
-shows what is free to pick up and what is in progress.
+shows what is free to pick up and what is in progress. Bugs are not listed here:
+they are issues with the
+[`bug` label](https://github.com/gql-go/graphql/issues?q=is%3Aissue+is%3Aopen+label%3Abug),
+fixed in patch releases.
 
 ### 1. Correctness
 
-- [ ] Distinguish an explicit `null` argument from an omitted one. ([#6](https://github.com/gql-go/graphql/issues/6))
-- [ ] Strict serialization: an enum or scalar value that cannot be serialized
+- [x] Distinguish an explicit `null` argument from an omitted one. ([#6](https://github.com/gql-go/graphql/issues/6))
+- [x] Strict serialization: an enum or scalar value that cannot be serialized
       (including an `Int` outside 32 bits) becomes a field error instead of a
       silent `null`. ([#7](https://github.com/gql-go/graphql/issues/7))
 - [ ] Scalars can report a serialization error, through a serialize function
@@ -160,6 +209,10 @@ shows what is free to pick up and what is in progress.
 - [ ] Coercion of variables and default values aligned with the current
       specification, including a single value passed to a list argument through
       a variable. ([#10](https://github.com/gql-go/graphql/issues/10))
+- [ ] Enum serialization that recognizes a value of another Go type with the
+      same underlying value, in report and strict modes. ([#88](https://github.com/gql-go/graphql/issues/88))
+- [ ] Mutation fields whose resolvers return a function run serially, in
+      document order, as the specification requires. ([#102](https://github.com/gql-go/graphql/issues/102))
 
 ### 2. Building blocks
 
@@ -173,6 +226,8 @@ shows what is free to pick up and what is in progress.
 - [ ] Access to the parent field's arguments from a child resolver. ([#16](https://github.com/gql-go/graphql/issues/16))
 - [ ] Custom validation rules in `Do`, so adding a rule no longer means
       rewriting the parse-validate-execute pipeline. ([#17](https://github.com/gql-go/graphql/issues/17))
+- [ ] A hook to observe panics recovered in resolvers, for logging, metrics and
+      crash reporting. ([#67](https://github.com/gql-go/graphql/issues/67))
 
 ### 3. Security
 
@@ -182,6 +237,9 @@ shows what is free to pick up and what is in progress.
 - [ ] Query cost analysis, with a cost per field. ([#21](https://github.com/gql-go/graphql/issues/21))
 - [ ] Persisted and trusted documents: execute only operations registered in
       advance, identified by hash. ([#22](https://github.com/gql-go/graphql/issues/22))
+- [ ] An option to keep panic details out of the errors sent to clients. ([#73](https://github.com/gql-go/graphql/issues/73))
+- [ ] An option to disable field suggestions in validation errors. ([#74](https://github.com/gql-go/graphql/issues/74))
+- [ ] Parts of the schema hidden per request, in validation and introspection. ([#75](https://github.com/gql-go/graphql/issues/75))
 
 ### 4. Specification catch-up
 
@@ -203,6 +261,15 @@ September 2025 edition:
 Introspection for all of the above (`isRepeatable`, `specifiedByURL`, `isOneOf`,
 `includeDeprecated` on arguments and input fields).
 
+Divergences from the specification:
+
+- [ ] Non-null arguments and input fields that have a default value are optional. ([#59](https://github.com/gql-go/graphql/issues/59))
+- [ ] Union definitions without members, and type definitions without a field
+      list. ([#63](https://github.com/gql-go/graphql/issues/63), [#117](https://github.com/gql-go/graphql/issues/117))
+- [ ] `NewSchema` checks that arguments and input fields use input types and
+      that fields use output types. ([#101](https://github.com/gql-go/graphql/issues/101))
+- [ ] Errors without a location leave out `locations`. ([#120](https://github.com/gql-go/graphql/issues/120))
+
 - [ ] A conformance suite ported from the `graphql-js` tests, to measure and
       protect specification compliance. ([#32](https://github.com/gql-go/graphql/issues/32))
 
@@ -214,15 +281,25 @@ Introspection for all of the above (`isRepeatable`, `specifiedByURL`, `isOneOf`,
 - [ ] Opt-in parallel execution of sibling fields. ([#35](https://github.com/gql-go/graphql/issues/35))
 - [ ] Fewer allocations and less reflection in the default resolver and in list
       completion. ([#36](https://github.com/gql-go/graphql/issues/36))
+- [ ] `ResolveInfo` kept off the heap in the planned executor. ([#121](https://github.com/gql-go/graphql/issues/121))
+- [ ] Fewer allocations in the parser. ([#122](https://github.com/gql-go/graphql/issues/122))
+- [ ] `PlanCache` fingerprints computed without allocating. ([#123](https://github.com/gql-go/graphql/issues/123))
 
 ### 6. Go ergonomics
 
+- [x] `Result.ErrorsJoined`: the errors of a result as one `error`, for
+      `errors.Is` and `errors.As`. ([#71](https://github.com/gql-go/graphql/issues/71))
 - [ ] Generic helpers: arguments decoded into a typed struct, typed sources,
       enums bound to a Go type. ([#37](https://github.com/gql-go/graphql/issues/37))
 - [ ] Built-in `JSON` and `Int64` scalars, and a companion package with common
       ones (`UUID`, `Decimal`, `Date`). ([#38](https://github.com/gql-go/graphql/issues/38))
 - [ ] Optional package to derive object and input types from Go structs and
       their tags. ([#39](https://github.com/gql-go/graphql/issues/39))
+- [ ] An option for the default resolver to find fields promoted from embedded
+      structs. ([#68](https://github.com/gql-go/graphql/issues/68))
+- [ ] An option to serialize values that implement `encoding.TextMarshaler`
+      through `MarshalText`. ([#69](https://github.com/gql-go/graphql/issues/69))
+- [ ] Any value as the root in `Do`, not only a map. ([#70](https://github.com/gql-go/graphql/issues/70))
 
 ### 7. Ecosystem
 
@@ -235,6 +312,16 @@ Introspection for all of the above (`isRepeatable`, `specifiedByURL`, `isOneOf`,
 - [ ] Apollo Federation v2 subgraph support. ([#41](https://github.com/gql-go/graphql/issues/41))
 - [ ] OpenTelemetry instrumentation. ([#42](https://github.com/gql-go/graphql/issues/42))
 - [ ] `@defer` and `@stream`, once the proposal is stable. ([#43](https://github.com/gql-go/graphql/issues/43))
+
+### 8. Documentation
+
+- [ ] Guides on the [documentation site](https://gql-go.github.io/graphql/) for
+      every part of the library. Getting started, migration from
+      `graphql-go/graphql` and the schema are published; resolvers, execution,
+      subscriptions ([#76](https://github.com/gql-go/graphql/issues/76)), validation, query plans and language tools
+      follow. ([#93](https://github.com/gql-go/graphql/issues/93))
+- [ ] Doc comments for every exported symbol, and Go examples instead of the
+      JavaScript ones in `definition.go`. ([#46](https://github.com/gql-go/graphql/issues/46), [#45](https://github.com/gql-go/graphql/issues/45))
 
 ## Contributing
 
@@ -254,3 +341,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the guidelines.
 ## License
 
 [MIT](LICENSE), the same as the original project.
+
+The Go gopher in the banner was designed by [Renée French](https://reneefrench.blogspot.com/)
+and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
